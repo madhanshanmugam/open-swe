@@ -4,7 +4,7 @@ from langchain_runloop import RunloopSandbox
 from runloop_api_client import Client
 
 
-def create_runloop_sandbox(sandbox_id: str | None = None):
+def create_runloop_sandbox(sandbox_id: str | None = None, github_token: str | None = None):
     """Create or reconnect to a Runloop devbox sandbox.
 
     Requires the RUNLOOP_API_KEY environment variable to be set.
@@ -12,6 +12,7 @@ def create_runloop_sandbox(sandbox_id: str | None = None):
     Args:
         sandbox_id: Optional existing devbox ID to reconnect to.
             If None, creates a new devbox.
+        github_token: Optional GitHub token (unused by Runloop provider).
 
     Returns:
         RunloopSandbox instance implementing SandboxBackendProtocol.

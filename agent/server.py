@@ -73,20 +73,30 @@ from .utils.sandbox_state import SANDBOX_BACKENDS, get_sandbox_id_from_metadata
 
 
 async def _create_sandbox_with_proxy() -> SandboxBackendProtocol:
-    """Create a new sandbox with GitHub proxy auth configured.
+    """Create a new sandbox with GitHub auth configured.
 
-    Uses create_sandbox (generic factory) so non-langsmith providers still work.
-    For langsmith sandboxes, configures the proxy with the installation token.
+    Uses create_sandbox (generic factory) so all providers work.
+    - For langsmith: configures proxy with the installation token
+    - For modal: passes token to configure git credentials
+    - For other providers: no additional auth configuration
     """
-    sandbox_backend = await asyncio.to_thread(create_sandbox)
+    installation_token = await get_github_app_installation_token()
+    if not installation_token:
+        msg = "Cannot configure GitHub auth: installation token is unavailable"
+        logger.error(msg)
+        raise ValueError(msg)
 
     sandbox_type = os.getenv("SANDBOX_TYPE", "langsmith")
+
+    # Pass github_token to sandbox factory (used by langsmith and modal)
+    sandbox_backend = await asyncio.to_thread(
+        create_sandbox,
+        sandbox_id=None,
+        github_token=installation_token,
+    )
+
+    # For langsmith, also configure the proxy (in addition to passing the token)
     if sandbox_type == "langsmith":
-        installation_token = await get_github_app_installation_token()
-        if not installation_token:
-            msg = "Cannot configure proxy: GitHub App installation token is unavailable"
-            logger.error(msg)
-            raise ValueError(msg)
         await asyncio.to_thread(_configure_github_proxy, sandbox_backend.id, installation_token)
 
     return sandbox_backend
@@ -95,19 +105,29 @@ async def _create_sandbox_with_proxy() -> SandboxBackendProtocol:
 async def _refresh_github_proxy(
     sandbox_backend: SandboxBackendProtocol,
 ) -> None:
-    """Refresh GitHub proxy credentials for reused LangSmith sandboxes."""
-    if os.getenv("SANDBOX_TYPE", "langsmith") != "langsmith":
+    """Refresh GitHub credentials for reused sandboxes.
+
+    - For langsmith: refreshes proxy configuration
+    - For modal: re-configures git credentials with new token
+    - For other providers: no-op
+    """
+    sandbox_type = os.getenv("SANDBOX_TYPE", "langsmith")
+    if sandbox_type not in ("langsmith", "modal"):
         return
 
     installation_token = await get_github_app_installation_token()
     if not installation_token:
         logger.warning(
-            "Skipping GitHub proxy refresh for sandbox %s: installation token unavailable",
+            "Skipping GitHub auth refresh for sandbox %s: installation token unavailable",
             sandbox_backend.id,
         )
         return
 
-    await asyncio.to_thread(_configure_github_proxy, sandbox_backend.id, installation_token)
+    if sandbox_type == "langsmith":
+        await asyncio.to_thread(_configure_github_proxy, sandbox_backend.id, installation_token)
+    elif sandbox_type == "modal":
+        from .integrations.modal import configure_modal_github_auth
+        await asyncio.to_thread(configure_modal_github_auth, sandbox_backend, installation_token)
 
 
 async def _recreate_sandbox(thread_id: str) -> SandboxBackendProtocol:

@@ -3,7 +3,7 @@ import os
 from deepagents.backends import LocalShellBackend
 
 
-def create_local_sandbox(sandbox_id: str | None = None):
+def create_local_sandbox(sandbox_id: str | None = None, github_token: str | None = None):
     """Create a local shell sandbox with no isolation.
 
     WARNING: This runs commands directly on the host machine with no sandboxing.
@@ -14,6 +14,7 @@ def create_local_sandbox(sandbox_id: str | None = None):
 
     Args:
         sandbox_id: Ignored for local sandboxes; accepted for interface compatibility.
+        github_token: Ignored for local sandboxes; accepted for interface compatibility.
 
     Returns:
         LocalShellBackend instance implementing SandboxBackendProtocol.

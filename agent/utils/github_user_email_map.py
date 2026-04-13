@@ -5,6 +5,7 @@ Add entries here as:
 """
 
 GITHUB_USER_EMAIL_MAP: dict[str, str] = {
+    "madhanshanmugam": "madhan@example.com",  # TODO: Replace with your actual email
     "aran-yogesh": "yogesh.mahendran@langchain.dev",
     "AaryanPotdar": "aaryan.potdar@langchain.dev",
     "agola11": "ankush@langchain.dev",
