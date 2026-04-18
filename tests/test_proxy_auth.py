@@ -132,13 +132,18 @@ class TestCreateSandboxWithProxy:
 
             await _create_sandbox_with_proxy()
 
-            mock_create.assert_called_once_with()
+            mock_create.assert_called_once_with(sandbox_id=None, github_token="ghs_install")
             mock_proxy.assert_called_once_with("sandbox-123", "ghs_install")
 
     @pytest.mark.asyncio
     async def test_skips_proxy_for_non_langsmith(self) -> None:
         """Non-langsmith sandboxes should skip proxy configuration."""
         with (
+            patch(
+                "agent.server.get_github_app_installation_token",
+                new_callable=AsyncMock,
+                return_value="ghs_install",
+            ),
             patch("agent.server.create_sandbox") as mock_create,
             patch("agent.server._configure_github_proxy") as mock_proxy,
             patch.dict("os.environ", {"SANDBOX_TYPE": "daytona"}),
@@ -149,7 +154,7 @@ class TestCreateSandboxWithProxy:
 
             await _create_sandbox_with_proxy()
 
-            mock_create.assert_called_once_with()
+            mock_create.assert_called_once_with(sandbox_id=None, github_token="ghs_install")
             mock_proxy.assert_not_called()
 
     @pytest.mark.asyncio
@@ -239,6 +244,57 @@ class TestRefreshProxyOnSandboxReuse:
             await get_agent(config)
 
             mock_proxy.assert_called_once_with("sandbox-cached", "ghs_fresh")
+
+    @pytest.mark.asyncio
+    async def test_refreshes_git_credentials_for_cached_daytona_sandbox(self) -> None:
+        """Cached Daytona sandboxes should get fresh git credentials before operations."""
+        config = self._execution_config()
+        mock_sandbox = MagicMock(id="sandbox-daytona")
+
+        with (
+            patch(
+                "agent.server.resolve_github_token",
+                new_callable=AsyncMock,
+                return_value=("ghp", "enc"),
+            ),
+            patch(
+                "agent.server.get_sandbox_id_from_metadata",
+                new_callable=AsyncMock,
+                return_value="sandbox-daytona",
+            ),
+            patch(
+                "agent.server.get_github_app_installation_token",
+                new_callable=AsyncMock,
+                return_value="ghs_fresh",
+            ),
+            patch(
+                "agent.integrations.daytona.configure_daytona_github_auth",
+            ) as mock_configure,
+            patch(
+                "agent.server.aresolve_sandbox_work_dir",
+                new_callable=AsyncMock,
+                return_value="/workspace",
+            ),
+            patch(
+                "agent.server.check_or_recreate_sandbox",
+                new_callable=AsyncMock,
+                return_value=mock_sandbox,
+            ),
+            patch("agent.server.make_model", return_value=MagicMock()),
+            patch("agent.server.construct_system_prompt", return_value="prompt"),
+            patch("agent.server.create_deep_agent", return_value=_DummyAgent()),
+            patch.dict(
+                "agent.server.SANDBOX_BACKENDS",
+                {"thread-123": mock_sandbox},
+                clear=True,
+            ),
+            patch.dict("os.environ", {"SANDBOX_TYPE": "daytona"}),
+        ):
+            from agent.server import get_agent
+
+            await get_agent(config)
+
+            mock_configure.assert_called_once_with(mock_sandbox, "ghs_fresh")
 
     @pytest.mark.asyncio
     async def test_refreshes_proxy_when_reconnecting_to_existing_langsmith_sandbox(self) -> None:

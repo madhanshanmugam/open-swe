@@ -24,7 +24,7 @@ def create_sandbox(sandbox_id: str | None = None, github_token: str | None = Non
     Args:
         sandbox_id: Optional existing sandbox ID to reconnect to.
         github_token: Optional GitHub token for authentication. Used by
-            langsmith (via proxy) and modal (via git credential helper).
+            langsmith (via proxy) and modal, daytona, local (via git credential helper).
 
     Returns:
         A sandbox backend implementing SandboxBackendProtocol.
